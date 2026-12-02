@@ -1130,10 +1130,13 @@ async function saveAll(){
           dayLocal.fotografo = dayRemoto.fotografo;
         }
       });
-      // Preserva também cultos que só existem no remoto (adicionados por outra sessão)
+      // Preserva cultos que só existem no remoto (adicionados por outra sessão)
+      // MAS não ressuscita cultos que foram excluídos intencionalmente nesta sessão
+      var deletedIds = S._deletedIds || [];
       remoto.escala.forEach(function(dayRemoto) {
         var existe = S.escala.find(function(d){ return d.id === dayRemoto.id; });
-        if (!existe) S.escala.push(dayRemoto);
+        var foiDeletado = deletedIds.indexOf(dayRemoto.id) >= 0;
+        if (!existe && !foiDeletado) S.escala.push(dayRemoto);
       });
       // Mescla membros: preserva alterações remotas de cadastro que não temos localmente
       if (remoto.members && remoto.members.length > S.members.length) {
@@ -1343,6 +1346,9 @@ function excluirCulto(dayId,event){
   var day=S.escala.find(function(d){return d.id===dayId;});if(!day)return;
   if(!confirm('Excluir "'+day.label+'" de '+fmtDate(day.date)+'?\nEssa acao nao pode ser desfeita.'))return;
   S.escala=S.escala.filter(function(d){return d.id!==dayId;});
+  // Registra o ID como excluído para evitar que o merge remoto ressuscite o culto
+  if(!S._deletedIds) S._deletedIds=[];
+  if(S._deletedIds.indexOf(dayId)<0) S._deletedIds.push(dayId);
   S.notifs.unshift({id:Date.now(),icon:'&#128465;',text:'<strong>Culto excluido:</strong> '+day.label+' de '+fmtDate(day.date)+'.',time:nowStr(),unread:false});
   saveAll().then(function(){toast('Culto excluido.');renderAll();});
 }
